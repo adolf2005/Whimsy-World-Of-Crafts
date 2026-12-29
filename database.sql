@@ -60,7 +60,7 @@ INSERT INTO products
 ('DIA-01','Adventure Cover Diary','diary','boys',
  'Hardcover diary with a rugged adventure print — custom name on the front.',
  'A5 · A6', 180.00,
- 'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=800&q=80'),
+ 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTdwtZbS7njEsD52iIqH4lPSey7URTzGUjEPVa9jWRG1g&s=10'),
 
 ('DIA-02','Unicorn Dream Diary','diary','girls',
  'Soft pastel cover with a unicorn design, personalised for your little one.',
