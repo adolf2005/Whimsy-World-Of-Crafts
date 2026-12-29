@@ -1,68 +1,121 @@
-  /* ===== CART PANEL ===== */
-  .cart-panel{
-    background:#fff; border:1px solid var(--sand); border-radius:22px;
-    padding:34px; margin:64px 0;
-    box-shadow:0 14px 36px rgba(80,60,40,.08);
-  }
-  .cart-panel h3{
-    font-family:'Playfair Display',serif; font-size:1.6rem;
-    font-weight:700; margin-bottom:6px;
-  }
-  .cart-panel .sub{font-size:.88rem; color:var(--muted); margin-bottom:22px;}
-  .cart-list{list-style:none;}
-  .cart-item{
-    display:flex; align-items:center; justify-content:space-between;
-    gap:16px; padding:16px 0; border-bottom:1px solid var(--sand);
-    flex-wrap:wrap;
-  }
-  .cart-item:last-child{border-bottom:none;}
-  .ci-left{display:flex; align-items:center; gap:14px;}
-  .ci-thumb{
-    width:60px; height:60px; border-radius:12px;
-    background-size:cover; background-position:center;
-    flex-shrink:0; background-color:#efe7dc;
-  }
-  .ci-info strong{display:block; font-size:.95rem; font-weight:600;}
-  .ci-info span{font-size:.82rem; color:var(--muted);}
-  .ci-actions{display:flex; align-items:center; gap:12px;}
-  .qty-box{
-    display:flex; align-items:center; border:1px solid var(--sand);
-    border-radius:50px; overflow:hidden;
-  }
-  .qty-box button{
-    background:#f7f1e8; border:none; width:32px; height:32px;
-    cursor:pointer; font-size:.95rem; color:var(--ink); transition:.2s;
-  }
-  .qty-box button:hover{background:var(--sand);}
-  .qty-box span{min-width:34px; text-align:center; font-size:.88rem; font-weight:600;}
-  .ci-price{font-weight:600; font-size:.95rem; min-width:80px; text-align:right;}
-  .remove{
-    background:none; border:none; color:#b04a3a; cursor:pointer;
-    font-size:.95rem; padding:6px;
-  }
-  .empty-cart{
-    text-align:center; padding:38px 0; color:#9b8c7d; font-size:.95rem;
-  }
-  .empty-cart i{font-size:2rem; display:block; margin-bottom:10px; color:var(--sand);}
+   CART STATE (persisted in localStorage)
+   ============================================================ */
+let cart = JSON.parse(localStorage.getItem('wwc_cart') || '[]');
 
-  .cart-summary{
-    display:flex; align-items:center; justify-content:space-between;
-    gap:20px; margin-top:22px; padding-top:20px;
-    border-top:2px dashed var(--sand); flex-wrap:wrap;
+const $ = (s) => document.querySelector(s);
+const diaryGrid   = $('#diaryGrid');
+const crochetGrid = $('#crochetGrid');
+const cartList    = $('#cartList');
+const cartTotal   = $('#cartTotal');
+const cartCount   = $('#cartCount');
+const toast       = $('#toast');
+const toastMsg    = $('#toastMsg');
+
+/* ============================================================
+   RENDER PRODUCT CARDS
+   ============================================================ */
+function cardHTML(p){
+  return `
+    <article class="card">
+      <div class="card-img" style="background-image:url('${p.img}');">
+        <span class="tag">${p.type}</span>
+      </div>
+      <div class="card-body">
+        <h4>${p.name}</h4>
+        <p class="desc">${p.desc}</p>
+        <p class="sizes"><i class="fas fa-ruler-horizontal"></i> ${p.sizes}</p>
+        <div class="card-foot">
+          <span class="price">P${p.price}</span>
+          <button class="add-btn" data-id="${p.id}">
+            <i class="fas fa-plus"></i> Add
+          </button>
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderProducts(){
+  diaryGrid.innerHTML = products.filter(p => p.type === 'Diary').map(cardHTML).join('');
+  crochetGrid.innerHTML = products.filter(p => p.type !== 'Diary').map(cardHTML).join('');
+}
+
+/* ============================================================
+   CART LOGIC
+   ============================================================ */
+function findProduct(id){ return products.find(p => p.id === id); }
+
+function saveCart(){
+  localStorage.setItem('wwc_cart', JSON.stringify(cart));
+}
+
+function addToCart(id){
+  const existing = cart.find(i => i.id === id);
+  if (existing) existing.qty++;
+  else cart.push({ id, qty:1 });
+  saveCart();
+  renderCart();
+  const p = findProduct(id);
+  showToast(`${p.name} added to cart`);
+}
+
+function changeQty(id, delta){
+  const item = cart.find(i => i.id === id);
+  if (!item) return;
+  item.qty += delta;
+  if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+  saveCart();
+  renderCart();
+}
+
+function removeItem(id){
+  cart = cart.filter(i => i.id !== id);
+  saveCart();
+  renderCart();
+  showToast('Item removed');
+}
+
+function cartTotalValue(){
+  return cart.reduce((sum, i) => {
+    const p = findProduct(i.id);
+    return sum + (p ? p.price * i.qty : 0);
+  }, 0);
+}
+
+function renderCart(){
+  if (cart.length === 0){
+    cartList.innerHTML = `
+      <li class="empty-cart">
+        <i class="fas fa-basket-shopping"></i>
+        Your cart is empty — add a diary or a crochet piece to get started.
+      </li>`;
+  } else {
+    cartList.innerHTML = cart.map(item => {
+      const p = findProduct(item.id);
+      const line = p.price * item.qty;
+      return `
+        <li class="cart-item">
+          <div class="ci-left">
+            <div class="ci-thumb" style="background-image:url('${p.img}');"></div>
+            <div class="ci-info">
+              <strong>${p.name}</strong>
+              <span>P${p.price} each</span>
+            </div>
+          </div>
+          <div class="ci-actions">
+            <div class="qty-box">
+              <button data-action="dec" data-id="${item.id}">−</button>
+              <span>${item.qty}</span>
+              <button data-action="inc" data-id="${item.id}">+</button>
+            </div>
+            <span class="ci-price">P${line}</span>
+            <button class="remove" data-action="remove" data-id="${item.id}">
+              <i class="fas fa-trash-can"></i>
+            </button>
+          </div>
+        </li>`;
+    }).join('');
   }
-  .cart-total{
-    font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:700;
-  }
-  .cart-total small{
-    display:block; font-family:'Inter',sans-serif; font-size:.72rem;
-    font-weight:400; color:var(--muted); letter-spacing:1px;
-  }
-  .wa-btn{
-    display:inline-flex; align-items:center; gap:11px;
-    background:var(--wa); color:#fff; border:none; border-radius:50px;
-    padding:15px 30px; font-family:'Inter',sans-serif; font-size:1rem;
-    font-weight:600; cursor:pointer; transition:.25s;
-    box-shadow:0 8px 18px rgba(37,211,102,.28);
-  }
-  .wa-btn:hover{background:#1eb955;}
-  .wa-btn i{font-size:1.25rem;}
+
+  cartTotal.textContent = `P${cartTotalValue().toFixed(2)}`;
+  cartCount.textContent = cart.reduce((s, i) => s + i.qty, 0);
+}
